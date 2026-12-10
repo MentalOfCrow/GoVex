@@ -542,6 +542,15 @@ func (b *Builder) loadEntrypoint() (*parser.File, error) {
 	return astFile, nil
 }
 
+const autoMainListen = `	port := os.Getenv("PORT")
+	if port == "" {
+		port = "3000"
+	}
+	if err := app.ListenAndServe(":" + port); err != nil {
+		log.Fatal(err)
+	}
+`
+
 // ensureAutoMain generates `.gox/go.mod` and `.gox/main.go` mounting either `_app.gox` router or root component.
 func (b *Builder) ensureAutoMain() error {
 	astFile, err := b.loadEntrypoint()
@@ -562,6 +571,7 @@ package main
 
 import (
 	"log"
+	"os"
 
 	rootpkg "__gox_internal__/gen/%s"
 	goxrt "github.com/newoxanamerym/GoVex/pkg/runtime"
@@ -572,11 +582,8 @@ func main() {
 	app := server.New(%q, func(ctx *goxrt.Context) goxrt.Component {
 		return rootpkg.NewApp(ctx)
 	})
-	if err := app.ListenAndServe(":3000"); err != nil {
-		log.Fatal(err)
-	}
-}
-`, astFile.Module, appTitle)
+%s}
+`, astFile.Module, appTitle, autoMainListen)
 
 	mainPath := filepath.Join(b.WorkDir, "main.go")
 	return writeIfChanged(mainPath, []byte(mainContent))
@@ -640,6 +647,7 @@ package main
 
 import (
 %s	"log"
+	"os"
 
 	rootpkg "__gox_internal__/gen/%s"
 	"github.com/newoxanamerym/GoVex/pkg/server"
@@ -647,11 +655,8 @@ import (
 
 %sfunc main() {
 %s	app := server.NewWithRouter(title, rootpkg.BuildRouter())
-%s%s	if err := app.ListenAndServe(":3000"); err != nil {
-		log.Fatal(err)
-	}
-}
-`, extraImports, astFile.Module, embedDecl, configApply, cfgWire, staticWire)
+%s%s%s}
+`, extraImports, astFile.Module, embedDecl, configApply, cfgWire, staticWire, autoMainListen)
 
 	mainPath := filepath.Join(b.WorkDir, "main.go")
 	return writeIfChanged(mainPath, []byte(mainContent))

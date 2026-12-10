@@ -108,6 +108,53 @@ export component App() {
 	}
 }
 
+func TestGeneratedMainUsesRuntimePort(t *testing.T) {
+	for _, tt := range []struct {
+		name       string
+		entrypoint string
+		source     string
+	}{
+		{
+			name:       "component",
+			entrypoint: "App.gox",
+			source:     "mod app\nexport component App() { return <h1>Hello</h1> }\n",
+		},
+		{
+			name:       "router",
+			entrypoint: "_app.gox",
+			source:     "mod __app__\napp { title = \"Hello\" }\nroutes { \"/\" -> Home }\n",
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			if err := os.WriteFile(filepath.Join(dir, tt.entrypoint), []byte(tt.source), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			b, err := NewBuilder(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := b.ensureAutoMain(); err != nil {
+				t.Fatal(err)
+			}
+			mainSource, err := os.ReadFile(filepath.Join(b.WorkDir, "main.go"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, want := range []string{
+				`port := os.Getenv("PORT")`,
+				`if port == "" {`,
+				`port = "3000"`,
+				`app.ListenAndServe(":" + port)`,
+			} {
+				if !strings.Contains(string(mainSource), want) {
+					t.Errorf("generated main does not contain %q", want)
+				}
+			}
+		})
+	}
+}
+
 func TestProjectWithOptionalUserGoMod(t *testing.T) {
 	dir := t.TempDir()
 	_ = os.MkdirAll(filepath.Join(dir, "core"), 0o755)

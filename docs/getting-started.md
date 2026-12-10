@@ -111,6 +111,9 @@ The entrypoint file must be named `App.gox` and must declare `export component A
 | `govex parse <file.gox> [--json]` | Parses a `.gox` file and prints its AST and resolved imports. |
 | `govex compile <file.gox> [--out <dir>] [--stdout]` | Compiles a `.gox` file to Go source. |
 
+When GoVex generates the entry point, the built binary listens on port 3000 by default.
+Set `PORT` when running the binary to select a different port, for example `PORT=8080 ./dist/myapp`.
+
 ---
 
 ## IDE Setup (VS Code)
